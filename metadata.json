@@ -1,0 +1,6 @@
+{
+  "name": "RecyTrace",
+  "description": "E-Waste Marketplace, PCB Asset Valuation, and Canary-Based CSV Data Protection & Leakage Investigation Platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

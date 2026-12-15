@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public non-PII profile for RecyTrace marketplace participants.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["seller", "buyer", "security_admin", "platform_admin"] },
+        "verifiedDealer": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "organization", "role", "verifiedDealer", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for a user account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "gstNumber": { "type": "string", "maxLength": 32 },
+        "pickupAddress": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authoritative platform or security administrator registry record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["platform_admin", "security_admin"] },
+        "email": { "type": "string", "maxLength": 160 },
+        "provisionedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "PcbListing": {
+      "title": "PcbListing",
+      "description": "Published or draft PCB listing with Firebase Storage photos, unique PCB ID, and valuation breakdown.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pcbId": { "type": "string", "minLength": 8, "maxLength": 32, "pattern": "^PCB-[0-9]{4}-[A-Z0-9]{6,10}$" },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sellerVerified": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "manufacturer": { "type": "string", "maxLength": 80 },
+        "modelNumber": { "type": "string", "maxLength": 80 },
+        "condition": { "type": "string", "enum": ["Grade A - Intact", "Grade B - Minor Wear", "Grade C - Damaged / Salvage", "Scrap / Recovery Only"] },
+        "testingStatus": { "type": "string", "enum": ["Tested Functional", "Power-On Verified", "Untested", "Non-Functional"] },
+        "quantity": { "type": "number" },
+        "weightGrams": { "type": "number" },
+        "referenceValue": { "type": "number" },
+        "estimatedMin": { "type": "number" },
+        "estimatedMax": { "type": "number" },
+        "askingPrice": { "type": "number" },
+        "location": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "imageUrl": { "type": "string", "maxLength": 1200 },
+        "images": { "type": "array" },
+        "evidenceStatus": { "type": "string", "enum": ["registered", "unregistered"] },
+        "inspectionStatus": { "type": "string", "enum": ["ai_inspected", "manual_verified", "pending"] },
+        "components": { "type": "array" },
+        "status": { "type": "string", "enum": ["available", "reserved", "sold", "recycled", "expired", "flagged"] },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "pcbId", "sku", "sellerId", "sellerName", "sellerVerified", "title", "category", "condition", "testingStatus", "quantity", "weightGrams", "referenceValue", "estimatedMin", "estimatedMax", "askingPrice", "location", "description", "imageUrl", "components", "status", "visibility", "createdAt", "updatedAt"]
+    },
+    "SavedListing": {
+      "title": "SavedListing",
+      "description": "Bookmark record for a buyer saving a marketplace listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "buyerId", "listingId", "createdAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Buyer quotation or purchase request tied to a listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "requestType": { "type": "string", "enum": ["quotation", "purchase"] },
+        "requestedQuantity": { "type": "number" },
+        "offeredUnitPrice": { "type": "number" },
+        "message": { "type": "string", "maxLength": 600 },
+        "sellerResponse": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "countered", "declined", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "listingId", "listingTitle", "buyerId", "buyerName", "sellerId", "sellerName", "requestType", "requestedQuantity", "offeredUnitPrice", "message", "sellerResponse", "status", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Atomically settled marketplace purchase record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quotationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pcbId": { "type": "string", "maxLength": 32 },
+        "listingTitle": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["settled", "dispatched", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "quotationId", "listingId", "listingTitle", "buyerId", "buyerName", "sellerId", "sellerName", "quantity", "unitPrice", "totalAmount", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Account-scoped notification for quotations, orders, and forensic updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "category": { "type": "string", "enum": ["quotation", "transaction", "forensics", "admin", "system"] },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientId", "senderId", "title", "message", "category", "resourceId", "read", "createdAt"]
+    },
+    "PcbEvidenceRecord": {
+      "title": "PcbEvidenceRecord",
+      "description": "Immutable SHA-256 digital forensics evidence record linked to a PCB ID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pcbId": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uploaderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uploaderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "evidenceType": { "type": "string", "enum": ["original_pcb_photo", "supporting_document"] },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "byteSize": { "type": "number" },
+        "sha256Hash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "storagePath": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "attestationSignature": { "type": "string", "maxLength": 128 },
+        "serverTimestamp": { "type": "string", "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "pcbId", "listingId", "uploaderId", "uploaderName", "evidenceType", "fileName", "mimeType", "byteSize", "sha256Hash", "storagePath", "attestationSignature", "serverTimestamp", "createdAt"]
+    },
+    "EvidenceVerificationRecord": {
+      "title": "EvidenceVerificationRecord",
+      "description": "Append-only log of SHA-256 evidence integrity verification checks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pcbId": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "evidenceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "verifierId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "verifierName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "submittedFileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "submittedHash": { "type": "string", "maxLength": 64 },
+        "registeredHash": { "type": "string", "maxLength": 64 },
+        "result": { "type": "string", "enum": ["MATCH", "MISMATCH", "NOT_FOUND", "ERROR"] },
+        "serverTimestamp": { "type": "string", "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "pcbId", "evidenceId", "verifierId", "verifierName", "submittedFileName", "submittedHash", "registeredHash", "result", "serverTimestamp", "createdAt"]
+    },
+    "PublicPcbVerification": {
+      "title": "PublicPcbVerification",
+      "description": "Publicly readable non-PII QR verification summary for a PCB ID.",
+      "type": "object",
+      "properties": {
+        "pcbId": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sellerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "manufacturer": { "type": "string", "maxLength": 80 },
+        "modelNumber": { "type": "string", "maxLength": 80 },
+        "condition": { "type": "string" },
+        "testingStatus": { "type": "string" },
+        "listingStatus": { "type": "string" },
+        "evidenceStatus": { "type": "string", "enum": ["registered", "unregistered"] },
+        "evidenceHashPrefix": { "type": "string", "maxLength": 32 },
+        "evidenceCount": { "type": "number" },
+        "inspectionStatus": { "type": "string", "enum": ["ai_inspected", "manual_verified", "pending"] },
+        "verificationCount": { "type": "number" },
+        "lastVerificationResult": { "type": "string", "enum": ["MATCH", "MISMATCH", "NOT_FOUND", "ERROR", "NONE"] },
+        "lastVerifiedAt": { "type": "string", "maxLength": 48 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pcbId", "listingId", "sellerId", "sku", "title", "category", "condition", "testingStatus", "listingStatus", "evidenceStatus", "inspectionStatus", "updatedAt"]
+    },
+    "ProtectedExport": {
+      "title": "ProtectedExport",
+      "description": "Controlled CSV export record with allocated canary fingerprint metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "exportCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "recipientLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "datasetType": { "type": "string", "enum": ["inventory", "transactions", "suppliers"] },
+        "datasetVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "rowCount": { "type": "number" },
+        "fingerprintRef": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "canarySeed": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "channels": { "type": "array" },
+        "decoySkus": { "type": "array" },
+        "rowOrderSignature": { "type": "array" },
+        "fileHash": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["protected", "expired", "flagged", "revoked"] },
+        "expiryDate": { "type": "string", "maxLength": 40 },
+        "downloadCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "exportCode", "ownerId", "ownerName", "recipientLabel", "datasetType", "datasetVersion", "rowCount", "fingerprintRef", "canarySeed", "channels", "decoySkus", "rowOrderSignature", "fileHash", "status", "expiryDate", "downloadCount", "createdAt", "updatedAt"]
+    },
+    "LeakInvestigation": {
+      "title": "LeakInvestigation",
+      "description": "Forensic leakage investigation and canary attribution report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "caseCode": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "initiatorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "initiatorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "datasetLabel": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "uploadedFileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "uploadedFileHash": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "uploadedRowCount": { "type": "number" },
+        "matchedExportCode": { "type": "string", "maxLength": 64 },
+        "matchedOwnerName": { "type": "string", "maxLength": 120 },
+        "evidenceScore": { "type": "number" },
+        "exactHashMatch": { "type": "boolean" },
+        "signalSummary": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["open", "under_investigation", "resolved", "dismissed"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "caseCode", "initiatorId", "initiatorName", "datasetLabel", "uploadedFileName", "uploadedFileHash", "uploadedRowCount", "matchedExportCode", "matchedOwnerName", "evidenceScore", "exactHashMatch", "signalSummary", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Tamper-evident SHA-256 hash-chained append-only audit event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sequence": { "type": "number" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "resourceType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "resourceId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "metadata": { "type": "object" },
+        "previousHash": { "type": "string", "maxLength": 64 },
+        "currentHash": { "type": "string", "maxLength": 64 },
+        "serverTimestamp": { "type": "string", "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "actorName", "actorRole", "action", "resourceType", "resourceId", "summary", "createdAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global platform configuration and canary watermarking policy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "defaultExpiryDays": { "type": "number" },
+        "enabledChannels": { "type": "array" },
+        "categories": { "type": "array" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "defaultExpiryDays", "enabledChannels", "categories", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public non-PII user profiles and dealer verification state."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly owner- and admin-isolated user PII records."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authoritative platform and security administrator registry."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/PcbListing" },
+      "description": "PCB e-waste marketplace listings."
+    },
+    "/savedListings/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedListing" },
+      "description": "Buyer saved/bookmarked listings."
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Buyer quotation and purchase requests."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Atomically settled marketplace transactions."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User-scoped notifications."
+    },
+    "/evidenceRecords/{evidenceId}": {
+      "schema": { "$ref": "#/entities/PcbEvidenceRecord" },
+      "description": "Immutable SHA-256 PCB digital forensics evidence records."
+    },
+    "/verificationRecords/{verificationId}": {
+      "schema": { "$ref": "#/entities/EvidenceVerificationRecord" },
+      "description": "Append-only SHA-256 verification audit records."
+    },
+    "/publicVerifications/{pcbId}": {
+      "schema": { "$ref": "#/entities/PublicPcbVerification" },
+      "description": "Public non-PII QR verification summaries indexed by PCB ID."
+    },
+    "/protectedExports/{exportId}": {
+      "schema": { "$ref": "#/entities/ProtectedExport" },
+      "description": "Canary-protected CSV export distribution records."
+    },
+    "/investigations/{investigationId}": {
+      "schema": { "$ref": "#/entities/LeakInvestigation" },
+      "description": "Leakage Investigation Center attribution cases."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Tamper-evident hash-chained append-only audit trail."
+    },
+    "/platformConfig/{configId}": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Platform categories and canary export policy configuration."
+    }
+  }
+}

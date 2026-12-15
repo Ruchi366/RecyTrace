@@ -1,0 +1,56 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny everything
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAllowedImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType.matches('^image/(jpeg|png|webp)$');
+    }
+
+    function isAllowedForensicFile() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 12 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('^image/(jpeg|png|webp)$') ||
+          request.resource.contentType == 'application/pdf'
+        );
+    }
+
+    // 1. Publicly viewable PCB listing photographs (owner-only upload/delete)
+    match /listings/{sellerUid}/{pcbId}/images/{fileName} {
+      allow read: if true;
+      allow create: if isVerifiedUser()
+        && request.auth.uid == sellerUid
+        && isAllowedImage();
+      allow delete: if isVerifiedUser()
+        && request.auth.uid == sellerUid;
+      allow update: if false;
+    }
+
+    // 2. Original forensic evidence files (strictly private & immutable once registered)
+    // Never publicly readable; cannot be overwritten or deleted by regular users.
+    match /forensics/{uploaderUid}/{pcbId}/{fileName} {
+      allow read: if isVerifiedUser()
+        && request.auth.uid == uploaderUid;
+      allow create: if isVerifiedUser()
+        && request.auth.uid == uploaderUid
+        && isAllowedForensicFile();
+      allow update, delete: if false;
+    }
+  }
+}
