@@ -5,7 +5,7 @@ import {
   uploadBytesResumable,
   type UploadTaskSnapshot,
 } from 'firebase/storage';
-import { storage } from './firebase';
+import { auth, storage } from './firebase';
 import type { ListingImage } from '../types/recytrace';
 
 export const ALLOWED_LISTING_IMAGE_TYPES = new Set([
@@ -55,6 +55,70 @@ export function validateForensicEvidenceFile(file: File): string | null {
   }
   return null;
 }
+
+
+async function uploadListingImageToCloudinary(
+  file: File,
+  pcbId: string,
+  onProgress?: (pct: number) => void
+): Promise<{ downloadUrl: string; publicId: string }> {
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error('Please sign in before uploading images.');
+  }
+
+  const idToken = await user.getIdToken();
+
+  const imageBase64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const result = reader.result;
+
+      if (typeof result !== 'string') {
+        reject(new Error('Could not read the selected image.'));
+        return;
+      }
+
+      resolve(result);
+    };
+
+    reader.onerror = () => reject(new Error('Failed to read image.'));
+    reader.readAsDataURL(file);
+  });
+
+  onProgress?.(20);
+
+  const response = await fetch('/api/storage/listing-image', {
+    
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
+      imageBase64,
+      mimeType: file.type,
+      fileName: file.name,
+      pcbId,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Cloudinary upload failed.');
+  }
+
+  onProgress?.(100);
+
+  return {
+    downloadUrl: data.secureUrl,
+    publicId: data.publicId,
+  };
+}
+
 
 export function uploadFileWithProgress(
   storagePath: string,
@@ -123,21 +187,17 @@ export async function uploadListingPcbImage(params: {
   const imageId = `img_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const storagePath = `listings/${params.sellerUid}/${params.pcbId}/images/${imageId}_${safeName}`;
 
-  const { downloadUrl } = await uploadFileWithProgress(
-    storagePath,
-    params.file,
-    {
-      sellerUid: params.sellerUid,
-      pcbId: params.pcbId,
-      purpose: 'listing_preview',
-    },
-    params.onProgress
-  );
+  const { downloadUrl, publicId } = await uploadListingImageToCloudinary(
+  params.file,
+  params.pcbId,
+  params.onProgress
+);
 
   return {
     id: imageId,
-    storagePath,
+    storagePath: publicId,
     downloadUrl,
+    publicId,
     fileName: safeName,
     contentType: params.file.type,
     sizeBytes: params.file.size,
@@ -176,8 +236,29 @@ export async function uploadForensicEvidenceFile(params: {
   return { storagePath };
 }
 
-export async function deleteListingImageFromStorage(storagePath: string): Promise<void> {
-  if (!storagePath || !storagePath.startsWith('listings/')) return;
-  const fileRef = ref(storage, storagePath);
-  await deleteObject(fileRef);
+export async function deleteListingImageFromStorage(publicId: string): Promise<void> {
+  if (!publicId || !publicId.startsWith('recytrace/listings/')) return;
+
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error('Please sign in before deleting images.');
+  }
+
+  const idToken = await user.getIdToken();
+
+  const response = await fetch('/api/storage/delete-listing-image', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ publicId }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Image deletion failed.');
+  }
 }

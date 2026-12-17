@@ -61,6 +61,7 @@ export interface ListingImage {
   id: string;
   storagePath: string;
   downloadUrl: string;
+  publicId?: string;
   fileName: string;
   contentType: string;
   sizeBytes: number;

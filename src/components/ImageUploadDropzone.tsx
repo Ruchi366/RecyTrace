@@ -103,7 +103,9 @@ export function ImageUploadDropzone({
   const handleRemove = async (img: ListingImage) => {
     setError(null);
     try {
-      await deleteListingImageFromStorage(img.storagePath);
+      if (img.publicId) {
+          await deleteListingImageFromStorage(img.publicId);
+}
     } catch {
       // If object was already deleted, still remove metadata reference
     }

@@ -61,7 +61,7 @@ export function LandingView({ onNavigate, onOpenAuth, onVerifyPcb }: LandingView
               E-Waste Marketplace · PCB Digital Forensics · Canary Data Protection
             </p>
             <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight text-slate-50 leading-[1.12]">
-              Trade verified circuit boards and authenticate every evidence record.
+              Smart E-Waste Management System with Data Protection, Leakage Detection and Digital Forensics
             </h1>
             <p className="text-base text-slate-300 leading-relaxed max-w-xl">
               RecyTrace unites optical PCB component valuation, an interactive 3D inspection laboratory, cryptographic SHA-256 evidence registration with QR verification, and multi-channel canary attribution for sensitive commercial spreadsheets.

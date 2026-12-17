@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import crypto from 'crypto';
+import { v2 as cloudinary } from 'cloudinary';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -22,8 +23,108 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+// Claudinary configuration for image uploads and hosting 
+const CLOUDINARY_CONFIGURED = Boolean(
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET
+);
+
+if (CLOUDINARY_CONFIGURED) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+}
+
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '18mb' }));
+
+
+app.post('/api/storage/listing-image', requireFirebaseAuth, async (req: AuthedRequest, res) => {
+  try {
+    const { imageBase64, mimeType, fileName, pcbId } = req.body ?? {};
+
+    if (!req.authUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
+      res.status(400).json({ error: 'Only JPG, PNG, and WebP images are supported.' });
+      return;
+    }
+
+    if (typeof imageBase64 !== 'string' || !imageBase64) {
+      res.status(400).json({ error: 'Image data is required.' });
+      return;
+    }
+
+    const cleaned = imageBase64.includes(',')
+      ? imageBase64.split(',')[1]
+      : imageBase64;
+
+    const buffer = Buffer.from(cleaned, 'base64');
+
+    if (!buffer.length || buffer.length > 8 * 1024 * 1024) {
+      res.status(413).json({ error: 'Image must be between 1 byte and 8 MB.' });
+      return;
+    }
+
+    const result = await cloudinary.uploader.upload(
+      `data:${mimeType};base64,${cleaned}`,
+      {
+        folder: `recytrace/listings/${req.authUser.uid}`,
+        resource_type: 'image',
+        public_id: `${Date.now()}_${String(fileName || 'pcb_image').replace(/[^a-zA-Z0-9_-]/g, '_')}`,
+      }
+    );
+
+    res.json({
+      secureUrl: result.secure_url,
+      publicId: result.public_id,
+    });
+  } catch (error) {
+    console.error('Cloudinary listing upload failed:', error);
+    res.status(500).json({ error: 'Image upload failed. Please try again.' });
+  }
+});
+app.post('/api/storage/delete-listing-image', requireFirebaseAuth, async (req: AuthedRequest, res) => {
+  try {
+    const publicId = req.body?.publicId;
+
+    if (!req.authUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    if (
+      typeof publicId !== 'string' ||
+      !publicId.startsWith(`recytrace/listings/${req.authUser.uid}/`)
+    ) {
+      res.status(403).json({ error: 'Invalid image ownership.' });
+      return;
+    }
+
+    const result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: 'image',
+      invalidate: true,
+    });
+
+    if (result.result !== 'ok' && result.result !== 'not found') {
+      res.status(500).json({ error: 'Cloudinary deletion failed.' });
+      return;
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Cloudinary deletion failed:', error);
+    res.status(500).json({ error: 'Could not delete image.' });
+  }
+});
+
 
 // Load Firebase projectId from firebase-applet-config.json for JWT audience verification
 let FIREBASE_PROJECT_ID = '';
@@ -584,7 +685,7 @@ Grade A - Intact, Grade B - Minor Wear, Grade C - Damaged / Salvage, Scrap / Rec
 Return strict JSON matching the schema. Be realistic about counts and confidence (0.4 to 0.98).`;
 
     const interaction = await ai.interactions.create({
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-3.5-flash-lite',
       system_instruction:
         'You are a careful electronics hardware disassembly and PCB inspection engineer. Never guarantee resale prices; only report visible components, physical condition observations, and honest inspection limitations.',
       input: [
