@@ -7,6 +7,7 @@ import {
 } from 'firebase/storage';
 import { auth, storage } from './firebase';
 import type { ListingImage } from '../types/recytrace';
+import { getAuth } from 'firebase/auth';
 
 export const ALLOWED_LISTING_IMAGE_TYPES = new Set([
   'image/jpeg',
@@ -105,7 +106,20 @@ async function uploadListingImageToCloudinary(
     }),
   });
 
-  const data = await response.json();
+  const responseText = await response.text();
+
+console.log('Forensic upload status:', response.status);
+console.log('Forensic upload response:', responseText);
+
+let data;
+
+try {
+  data = JSON.parse(responseText);
+} catch {
+  throw new Error(
+    `Server returned invalid response (${response.status}): ${responseText || 'Empty response'}`
+  );
+}
 
   if (!response.ok) {
     throw new Error(data.error || 'Cloudinary upload failed.');
@@ -205,6 +219,7 @@ export async function uploadListingPcbImage(params: {
   };
 }
 
+
 export async function uploadForensicEvidenceFile(params: {
   uploaderUid: string;
   pcbId: string;
@@ -216,25 +231,68 @@ export async function uploadForensicEvidenceFile(params: {
   const validationError = validateForensicEvidenceFile(params.file);
   if (validationError) throw new Error(validationError);
 
-  const safeName = sanitizeStorageFileName(params.file.name);
-  const storagePath = `forensics/${params.uploaderUid}/${params.pcbId}/${params.evidenceId}_${safeName}`;
+  const auth = getAuth();
+  const user = auth.currentUser;
 
-  // Store original unaltered bytes; do NOT expose public downloadUrl in public records
-  await uploadFileWithProgress(
-    storagePath,
-    params.file,
-    {
-      uploaderUid: params.uploaderUid,
+  if (!user || user.uid !== params.uploaderUid) {
+    throw new Error('Authentication required for forensic evidence upload.');
+  }
+
+  params.onProgress?.(10);
+
+  const fileBase64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const result = reader.result;
+
+      if (typeof result !== 'string') {
+        reject(new Error('Could not read evidence file.'));
+        return;
+      }
+
+      resolve(result.split(',')[1]);
+    };
+
+    reader.onerror = () => reject(new Error('Could not read evidence file.'));
+    reader.readAsDataURL(params.file);
+  });
+
+  params.onProgress?.(40);
+
+  const token = await user.getIdToken();
+
+  const response = await fetch('/api/forensics/upload', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      fileBase64,
+      mimeType: params.file.type || 'application/octet-stream',
+      fileName: params.file.name,
       pcbId: params.pcbId,
       evidenceId: params.evidenceId,
       sha256Hash: params.sha256Hash,
-      purpose: 'forensic_original_evidence',
-    },
-    params.onProgress
-  );
+    }),
+  });
 
-  return { storagePath };
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Forensic evidence upload failed.');
+  }
+
+  if (!data.storagePath) {
+    throw new Error('Cloudinary did not return an evidence storage path.');
+  }
+
+  params.onProgress?.(100);
+
+  return { storagePath: data.storagePath };
 }
+
 
 export async function deleteListingImageFromStorage(publicId: string): Promise<void> {
   if (!publicId || !publicId.startsWith('recytrace/listings/')) return;

@@ -43,9 +43,15 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '18mb' }));
 
 
+
 app.post('/api/storage/listing-image', requireFirebaseAuth, async (req: AuthedRequest, res) => {
   try {
-    const { imageBase64, mimeType, fileName, pcbId } = req.body ?? {};
+    if (!CLOUDINARY_CONFIGURED) {
+      res.status(503).json({ error: 'Cloudinary storage is not configured on the server.' });
+      return;
+    }
+
+    const { imageBase64, mimeType, fileName } = req.body ?? {};
 
     if (!req.authUser) {
       res.status(401).json({ error: 'Authentication required.' });
@@ -91,6 +97,110 @@ app.post('/api/storage/listing-image', requireFirebaseAuth, async (req: AuthedRe
     res.status(500).json({ error: 'Image upload failed. Please try again.' });
   }
 });
+
+app.post('/api/forensics/upload', requireFirebaseAuth, async (req: AuthedRequest, res) => {
+  try {
+    if (!CLOUDINARY_CONFIGURED) {
+      res.status(503).json({ error: 'Cloudinary storage is not configured on the server.' });
+      return;
+    }
+
+    const { fileBase64, mimeType, fileName, pcbId, evidenceId, sha256Hash } = req.body ?? {};
+
+    if (!req.authUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    if (
+      typeof fileBase64 !== 'string' ||
+      !fileBase64 ||
+      typeof pcbId !== 'string' ||
+      typeof evidenceId !== 'string' ||
+      typeof sha256Hash !== 'string'
+    ) {
+      res.status(400).json({ error: 'Required forensic evidence fields are missing.' });
+      return;
+    }
+
+    const cleaned = fileBase64.includes(',')
+      ? fileBase64.split(',')[1]
+      : fileBase64;
+
+    const buffer = Buffer.from(cleaned, 'base64');
+
+    if (!buffer.length || buffer.length > 10 * 1024 * 1024) {
+      res.status(413).json({ error: 'Evidence file must be between 1 byte and 10 MB.' });
+      return;
+    }
+
+    const safeName = String(fileName || 'evidence').replace(/[^a-zA-Z0-9._-]/g, '_');
+
+    const result = await cloudinary.uploader.upload(
+      `data:${mimeType || 'application/octet-stream'};base64,${cleaned}`,
+      {
+        folder: `recytrace/forensics/${req.authUser.uid}`,
+        resource_type: 'raw',
+        type: 'authenticated',
+        public_id: `${evidenceId}_${safeName}`,
+        context: {
+          pcbId,
+          evidenceId,
+          sha256Hash,
+          uploaderUid: req.authUser.uid,
+        },
+      }
+    );
+
+    res.json({
+      storagePath: result.public_id,
+      resourceType: result.resource_type,
+      bytes: result.bytes,
+    });
+  } catch (error) {
+    console.error('Forensic evidence upload failed:', error);
+    res.status(500).json({ error: 'Forensic evidence upload failed.' });
+  }
+});
+
+app.post('/api/storage/delete-listing-image', requireFirebaseAuth, async (req: AuthedRequest, res) => {
+  try {
+    if (!CLOUDINARY_CONFIGURED) {
+      res.status(503).json({ error: 'Cloudinary storage is not configured on the server.' });
+      return;
+    }
+
+    const publicId = req.body?.publicId;
+
+    if (!req.authUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    if (
+      typeof publicId !== 'string' ||
+      !publicId.startsWith(`recytrace/listings/${req.authUser.uid}/`)
+    ) {
+      res.status(403).json({ error: 'Invalid image ownership.' });
+      return;
+    }
+
+    const result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: 'image',
+      invalidate: true,
+    });
+
+    if (result.result !== 'ok' && result.result !== 'not found') {
+      res.status(500).json({ error: 'Cloudinary deletion failed.' });
+      return;
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Cloudinary deletion failed:', error);
+    res.status(500).json({ error: 'Could not delete image.' });
+  }
+});
 app.post('/api/storage/delete-listing-image', requireFirebaseAuth, async (req: AuthedRequest, res) => {
   try {
     const publicId = req.body?.publicId;
@@ -126,6 +236,138 @@ app.post('/api/storage/delete-listing-image', requireFirebaseAuth, async (req: A
 });
 
 
+app.post('/api/forensics/upload', requireFirebaseAuth, async (req: AuthedRequest, res) => {
+  try {
+    const { fileBase64, mimeType, fileName, pcbId, evidenceId, sha256Hash } = req.body ?? {};
+
+    if (!req.authUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    if (
+      typeof fileBase64 !== 'string' ||
+      !fileBase64 ||
+      typeof pcbId !== 'string' ||
+      typeof evidenceId !== 'string' ||
+      typeof sha256Hash !== 'string'
+    ) {
+      res.status(400).json({ error: 'Required forensic evidence fields are missing.' });
+      return;
+    }
+
+    const cleaned = fileBase64.includes(',')
+      ? fileBase64.split(',')[1]
+      : fileBase64;
+
+    const buffer = Buffer.from(cleaned, 'base64');
+
+    if (!buffer.length || buffer.length > 10 * 1024 * 1024) {
+      res.status(413).json({ error: 'Evidence file must be between 1 byte and 10 MB.' });
+      return;
+    }
+
+    const safeName = String(fileName || 'evidence')
+      .replace(/[^a-zA-Z0-9._-]/g, '_');
+
+    const result = await cloudinary.uploader.upload(
+      `data:${mimeType || 'application/octet-stream'};base64,${cleaned}`,
+      {
+        folder: `recytrace/forensics/${req.authUser.uid}`,
+        resource_type: 'raw',
+        type: 'authenticated',
+        public_id: `${evidenceId}_${safeName}`,
+        context: {
+          pcbId,
+          evidenceId,
+          sha256Hash,
+          uploaderUid: req.authUser.uid,
+        },
+      }
+    );
+
+    res.json({
+      storagePath: result.public_id,
+      resourceType: result.resource_type,
+      bytes: result.bytes,
+    });
+  } catch (error) {
+    console.error('Forensic evidence upload failed:', error);
+    res.status(500).json({ error: 'Forensic evidence upload failed.' });
+  }
+});
+
+app.post('/api/storage/delete-listing-image', requireFirebaseAuth, async (req: AuthedRequest, res) => {
+  try {
+    const publicId = req.body?.publicId;
+
+    if (!req.authUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    if (
+      typeof publicId !== 'string' ||
+      !publicId.startsWith(`recytrace/listings/${req.authUser.uid}/`)
+    ) {
+      res.status(403).json({ error: 'Invalid image ownership.' });
+      return;
+    }
+
+    const result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: 'image',
+      invalidate: true,
+    });
+
+    if (result.result !== 'ok' && result.result !== 'not found') {
+      res.status(500).json({ error: 'Cloudinary deletion failed.' });
+      return;
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Cloudinary deletion failed:', error);
+    res.status(500).json({ error: 'Could not delete image.' });
+  }
+});
+
+
+app.post('/api/storage/delete-listing-image', requireFirebaseAuth, async (req: AuthedRequest, res) => {
+  try {
+    const publicId = req.body?.publicId;
+
+    if (!req.authUser) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    if (
+      typeof publicId !== 'string' ||
+      !publicId.startsWith(`recytrace/listings/${req.authUser.uid}/`)
+    ) {
+      res.status(403).json({ error: 'Invalid image ownership.' });
+      return;
+    }
+
+    const result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: 'image',
+      invalidate: true,
+    });
+
+    if (result.result !== 'ok' && result.result !== 'not found') {
+      res.status(500).json({ error: 'Cloudinary deletion failed.' });
+      return;
+    }
+
+    res.json({ success: true });
+
+  } catch (error) {
+    console.error('Cloudinary deletion failed:', error);
+    res.status(500).json({ error: 'Could not delete image.' });
+  }
+});
+    
+
 // Load Firebase projectId from firebase-applet-config.json for JWT audience verification
 let FIREBASE_PROJECT_ID = '';
 try {
@@ -154,24 +396,8 @@ interface DecodedFirebaseToken {
 let cachedCerts: Record<string, string> = {};
 let certsExpiresAt = 0;
 
-async function getFirebasePublicCerts(): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (now < certsExpiresAt && Object.keys(cachedCerts).length > 0) {
-    return cachedCerts;
-  }
-  const resp = await fetch(
-    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
-  );
-  if (!resp.ok) {
-    throw new Error('Unable to fetch Firebase public signing certificates.');
-  }
-  const cacheControl = resp.headers.get('cache-control') || '';
-  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
-  const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
-  cachedCerts = (await resp.json()) as Record<string, string>;
-  certsExpiresAt = now + maxAgeSec * 1000;
-  return cachedCerts;
-}
+
+
 
 function base64UrlDecode(str: string): Buffer {
   const padded = str.replace(/-/g, '+').replace(/_/g, '/');
@@ -218,6 +444,27 @@ async function verifyFirebaseIdToken(token: string): Promise<DecodedFirebaseToke
       throw new Error('Token issuer mismatch.');
     }
   }
+  let cachedCerts: Record<string, string> = {};
+let certsExpiresAt = 0;
+
+async function getFirebasePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (now < certsExpiresAt && Object.keys(cachedCerts).length > 0) {
+    return cachedCerts;
+  }
+  const resp = await fetch(
+    'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com'
+  );
+  if (!resp.ok) {
+    throw new Error('Unable to fetch Firebase public signing certificates.');
+  }
+  const cacheControl = resp.headers.get('cache-control') || '';
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
+  const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
+  cachedCerts = (await resp.json()) as Record<string, string>;
+  certsExpiresAt = now + maxAgeSec * 1000;
+  return cachedCerts;
+}
 
   const certs = await getFirebasePublicCerts();
   const cert = certs[header.kid];
